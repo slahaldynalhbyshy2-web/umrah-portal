@@ -1,7 +1,0 @@
-fastapi
-uvicorn
-sqlalchemy
-jinja2
-python-multipart
-httpx
-openpyxl
