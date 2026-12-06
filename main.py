@@ -5,10 +5,11 @@ import uuid
 import hmac
 import hashlib
 import zipfile
+import urllib.parse
 from datetime import datetime, date
 from typing import Optional
 from fastapi import FastAPI, Request, Form, UploadFile, File, HTTPException
-from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse, FileResponse, JSONResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse, FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 import httpx
@@ -84,6 +85,13 @@ async def get_manifest():
     manifest_path = os.path.join("static", "manifest.json")
     if os.path.exists(manifest_path):
         return FileResponse(manifest_path, media_type="application/manifest+json")
+
+    svg_icon = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+        <rect width="512" height="512" rx="96" fill="#1b4332"/>
+        <path d="M90 295 L422 185 L435 222 L285 292 L345 345 L395 335 L410 362 L305 395 L185 332 L212 312 L265 332 L255 292 L105 322 Z" fill="#ffffff"/>
+    </svg>"""
+    icon_data_url = "data:image/svg+xml;charset=utf-8," + urllib.parse.quote(svg_icon)
+
     return JSONResponse(
         {
             "name": "بوابة صلاح الدين فلاي - تأشيرات العمرة",
@@ -99,17 +107,11 @@ async def get_manifest():
             "lang": "ar",
             "icons": [
                 {
-                    "src": "https://cdn-icons-png.flaticon.com/512/826/826070.png",
-                    "sizes": "192x192",
-                    "type": "image/png",
+                    "src": icon_data_url,
+                    "sizes": "192x192 512x512",
+                    "type": "image/svg+xml",
                     "purpose": "any",
-                },
-                {
-                    "src": "https://cdn-icons-png.flaticon.com/512/826/826070.png",
-                    "sizes": "512x512",
-                    "type": "image/png",
-                    "purpose": "any",
-                },
+                }
             ],
         },
         media_type="application/manifest+json",
@@ -148,7 +150,6 @@ self.addEventListener("fetch", (event) => {
   );
 });
 """.strip()
-    from fastapi.responses import Response
     return Response(content=sw_code, media_type="application/javascript")
 
 
