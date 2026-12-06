@@ -5,7 +5,6 @@ import uuid
 import hmac
 import hashlib
 import zipfile
-import urllib.parse
 from datetime import datetime, date
 from typing import Optional
 from fastapi import FastAPI, Request, Form, UploadFile, File, HTTPException
@@ -79,18 +78,64 @@ app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 templates = Jinja2Templates(directory="templates")
 
 
-# ==================== ملفات تثبيت التطبيق (PWA) للأندرويد ====================
+# ==================== توليد أيقونة PNG حقيقية وتثبيت PWA للأندرويد ====================
+def build_png_icon_bytes(size: int = 512) -> bytes:
+    try:
+        from PIL import Image, ImageDraw
+
+        img = Image.new("RGBA", (size, size), (27, 67, 50, 255))
+        draw = ImageDraw.Draw(img)
+
+        # إطار داخلي أنيق باللون الأخضر الفاتح
+        margin = int(size * 0.06)
+        draw.rounded_rectangle(
+            [margin, margin, size - margin, size - margin],
+            radius=int(size * 0.16),
+            outline=(116, 198, 157, 255),
+            width=max(4, int(size * 0.015)),
+        )
+
+        # رسم شكل طائرة مبسط وواضح باللون الأبيض في المنتصف
+        plane_points = [
+            (size * 0.18, size * 0.57),
+            (size * 0.82, size * 0.36),
+            (size * 0.85, size * 0.43),
+            (size * 0.56, size * 0.57),
+            (size * 0.68, size * 0.68),
+            (size * 0.78, size * 0.66),
+            (size * 0.80, size * 0.71),
+            (size * 0.60, size * 0.77),
+            (size * 0.36, size * 0.65),
+            (size * 0.42, size * 0.61),
+            (size * 0.52, size * 0.65),
+            (size * 0.50, size * 0.57),
+            (size * 0.21, size * 0.63),
+        ]
+        draw.polygon(plane_points, fill=(255, 255, 255, 255))
+
+        buf = io.BytesIO()
+        img.save(buf, format="PNG")
+        return buf.getvalue()
+    except Exception:
+        # بديل PNG صالح 1x1 في حال غياب Pillow على بيئة التشغيل
+        import base64
+        minimal_png_b64 = (
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+        )
+        return base64.b64decode(minimal_png_b64)
+
+
+@app.get("/icon-512.png")
+async def get_icon_512():
+    png_bytes = build_png_icon_bytes(512)
+    return Response(content=png_bytes, media_type="image/png")
+
+
 @app.get("/manifest.json")
 async def get_manifest():
     manifest_path = os.path.join("static", "manifest.json")
     if os.path.exists(manifest_path):
         return FileResponse(manifest_path, media_type="application/manifest+json")
-
-    svg_icon = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-        <rect width="512" height="512" rx="96" fill="#1b4332"/>
-        <path d="M90 295 L422 185 L435 222 L285 292 L345 345 L395 335 L410 362 L305 395 L185 332 L212 312 L265 332 L255 292 L105 322 Z" fill="#ffffff"/>
-    </svg>"""
-    icon_data_url = "data:image/svg+xml;charset=utf-8," + urllib.parse.quote(svg_icon)
 
     return JSONResponse(
         {
@@ -107,11 +152,17 @@ async def get_manifest():
             "lang": "ar",
             "icons": [
                 {
-                    "src": icon_data_url,
-                    "sizes": "192x192 512x512",
-                    "type": "image/svg+xml",
+                    "src": "/icon-512.png",
+                    "sizes": "192x192",
+                    "type": "image/png",
                     "purpose": "any",
-                }
+                },
+                {
+                    "src": "/icon-512.png",
+                    "sizes": "512x512",
+                    "type": "image/png",
+                    "purpose": "any",
+                },
             ],
         },
         media_type="application/manifest+json",
@@ -124,8 +175,8 @@ async def get_sw():
     if os.path.exists(sw_path):
         return FileResponse(sw_path, media_type="application/javascript")
     sw_code = """
-const CACHE_NAME = "salah-aldin-fly-v1";
-const STATIC_URLS = ["/", "/manifest.json"];
+const CACHE_NAME = "salah-aldin-fly-v2";
+const STATIC_URLS = ["/", "/manifest.json", "/icon-512.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
