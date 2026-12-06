@@ -4,9 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>بوابة صلاح الدين فلاي - تقديم طلب تاشيرة عمره اون لاين</title>
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#1b4332">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="صلاح الدين فلاي">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.rtl.min.css">
     <style>
-        body { background-color: #f4f6f9; font-family: 'Segoe UI', Tahoma, sans-serif; }
+        body { background-color: #f4f6f9; font-family: 'Segoe UI', Tahoma, sans-serif; padding-bottom: 85px; }
         .header-banner { background: linear-gradient(135deg, #1b4332, #2d6a4f); color: white; padding: 25px 0; }
         .card { border: none; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
     </style>
@@ -124,6 +129,55 @@
         </form>
     </div>
 </div>
+
+<!-- شريط تثبيت التطبيق على هواتف الأندرويد -->
+<div id="installAppBanner" class="position-fixed bottom-0 start-0 end-0 p-3 bg-dark text-white shadow-lg d-none" style="z-index: 1050;">
+    <div class="container d-flex justify-content-between align-items-center gap-2">
+        <div>
+            <strong class="d-block">📲 تثبيت تطبيق بوابة صلاح الدين فلاي</strong>
+            <small class="text-light">أضف الأيقونة إلى هاتفك للوصول السريع في أي وقت</small>
+        </div>
+        <div class="d-flex gap-2">
+            <button id="installAppBtn" type="button" class="btn btn-success btn-sm fw-bold px-3">تثبيت</button>
+            <button id="dismissInstallBtn" type="button" class="btn btn-outline-light btn-sm">إغلاق</button>
+        </div>
+    </div>
+</div>
+
+<script>
+if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/sw.js").catch(() => {});
+    });
+}
+
+let deferredPrompt = null;
+const installBanner = document.getElementById("installAppBanner");
+const installBtn = document.getElementById("installAppBtn");
+const dismissBtn = document.getElementById("dismissInstallBtn");
+
+window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    installBanner.classList.remove("d-none");
+});
+
+installBtn.addEventListener("click", async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    installBanner.classList.add("d-none");
+});
+
+dismissBtn.addEventListener("click", () => {
+    installBanner.classList.add("d-none");
+});
+
+window.addEventListener("appinstalled", () => {
+    installBanner.classList.add("d-none");
+});
+</script>
 
 </body>
 </html>
