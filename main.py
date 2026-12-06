@@ -8,7 +8,7 @@ import zipfile
 from datetime import datetime, date
 from typing import Optional
 from fastapi import FastAPI, Request, Form, UploadFile, File, HTTPException
-from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse, FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 import httpx
@@ -73,9 +73,83 @@ class WhatsAppLog(Base):
 
 Base.metadata.create_all(bind=engine)
 
-app = FastAPI(title="نظام تخليص تأشيرات العمرة")
+app = FastAPI(title="بوابة صلاح الدين فلاي - نظام تخليص تأشيرات العمرة")
 app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 templates = Jinja2Templates(directory="templates")
+
+
+# ==================== ملفات تثبيت التطبيق (PWA) للأندرويد ====================
+@app.get("/manifest.json")
+async def get_manifest():
+    manifest_path = os.path.join("static", "manifest.json")
+    if os.path.exists(manifest_path):
+        return FileResponse(manifest_path, media_type="application/manifest+json")
+    return JSONResponse(
+        {
+            "name": "بوابة صلاح الدين فلاي - تأشيرات العمرة",
+            "short_name": "صلاح الدين فلاي",
+            "description": "تقديم طلبات تأشيرات العمرة والاستعلام عن حالة التأشيرة وطباعتها",
+            "start_url": "/",
+            "scope": "/",
+            "display": "standalone",
+            "orientation": "portrait",
+            "background_color": "#f4f6f9",
+            "theme_color": "#1b4332",
+            "dir": "rtl",
+            "lang": "ar",
+            "icons": [
+                {
+                    "src": "https://cdn-icons-png.flaticon.com/512/826/826070.png",
+                    "sizes": "192x192",
+                    "type": "image/png",
+                    "purpose": "any",
+                },
+                {
+                    "src": "https://cdn-icons-png.flaticon.com/512/826/826070.png",
+                    "sizes": "512x512",
+                    "type": "image/png",
+                    "purpose": "any",
+                },
+            ],
+        },
+        media_type="application/manifest+json",
+    )
+
+
+@app.get("/sw.js")
+async def get_sw():
+    sw_path = "sw.js"
+    if os.path.exists(sw_path):
+        return FileResponse(sw_path, media_type="application/javascript")
+    sw_code = """
+const CACHE_NAME = "salah-aldin-fly-v1";
+const STATIC_URLS = ["/", "/manifest.json"];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_URLS)).catch(() => {})
+  );
+  self.skipWaiting();
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    )
+  );
+  self.clients.claim();
+});
+
+self.addEventListener("fetch", (event) => {
+  if (event.request.method !== "GET") return;
+  event.respondWith(
+    fetch(event.request).catch(() => caches.match(event.request))
+  );
+});
+""".strip()
+    from fastapi.responses import Response
+    return Response(content=sw_code, media_type="application/javascript")
 
 
 # ==================== دوال المصادقة للأدمن ====================
