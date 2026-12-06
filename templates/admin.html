@@ -1,1 +1,248 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة إدارة بوابة صلاح الدين فلاي - تخليص العمرة</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.rtl.min.css">
+    <style>
+        body { background-color: #eef2f5; font-family: 'Segoe UI', Tahoma, sans-serif; }
+        .navbar { background-color: #1b4332; }
+    </style>
+</head>
+<body>
 
+<nav class="navbar navbar-dark mb-4">
+    <div class="container-fluid">
+        <span class="navbar-brand mb-0 h1">بوابة صلاح الدين فلاي — لوحة الإدارة</span>
+        <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-warning btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#newAdminOrderModal">+ رفع تقديم تأشيرة عمرة (من الأدمن)</button>
+            <a href="/admin/export/excel?status_filter={{ status_filter }}" class="btn btn-light btn-sm fw-bold">📊 تصدير Excel (.xlsx)</a>
+            <a href="/admin/backup/zip" class="btn btn-info btn-sm fw-bold">💾 نسخة احتياطية (ZIP)</a>
+            <a href="/" target="_blank" class="btn btn-outline-light btn-sm">واجهة العميل</a>
+            <a href="/admin/logout" class="btn btn-danger btn-sm">خروج</a>
+        </div>
+    </div>
+</nav>
+
+<div class="container-fluid px-4 pb-5">
+    <!-- شريط البحث والفلترة السريعة -->
+    <div class="card shadow-sm p-3 mb-3">
+        <form method="get" action="/admin" class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label small fw-bold mb-1">بحث سريع (اسم المعتمر / رقم الجواز / رقم الطلب / الجوال)</label>
+                <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="اكتب للبحث...">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-bold mb-1">فلترة حسب مرحلة الطلب</label>
+                <select name="status_filter" class="form-select form-select-sm">
+                    <option value="ALL" {% if status_filter == 'ALL' %}selected{% endif %}>جميع الحالات</option>
+                    <option value="قيد المراجعة الأولية" {% if status_filter == 'قيد المراجعة الأولية' %}selected{% endif %}>1. قيد المراجعة الأولية</option>
+                    <option value="تم الرفع في الموقع (بانتظار أبشر)" {% if status_filter == 'تم الرفع في الموقع (بانتظار أبشر)' %}selected{% endif %}>2. تم الرفع في الموقع (بانتظار أبشر)</option>
+                    <option value="تمت موافقة أبشر (بانتظار السداد)" {% if status_filter == 'تمت موافقة أبشر (بانتظار السداد)' %}selected{% endif %}>3. تمت موافقة أبشر (بانتظار السداد)</option>
+                    <option value="تم سداد الرسوم (بانتظار الصدور)" {% if status_filter == 'تم سداد الرسوم (بانتظار الصدور)' %}selected{% endif %}>4. تم سداد الرسوم (بانتظار الصدور)</option>
+                    <option value="تم إصدار التأشيرة" {% if status_filter == 'تم إصدار التأشيرة' %}selected{% endif %}>5. تم إصدار التأشيرة</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-bold mb-1">تنبيه الإقامة (90 يوم)</label>
+                <select name="alert_filter" class="form-select form-select-sm">
+                    <option value="ALL" {% if alert_filter == 'ALL' %}selected{% endif %}>الكل</option>
+                    <option value="ALERT_85" {% if alert_filter == 'ALERT_85' %}selected{% endif %}>تنبيه 85 يوم فأكثر</option>
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-1">
+                <button type="submit" class="btn btn-success btn-sm w-100 fw-bold">🔍 بحث</button>
+                <a href="/admin" class="btn btn-outline-secondary btn-sm">إعادة</a>
+            </div>
+        </form>
+    </div>
+
+    <div class="card shadow-sm p-3 mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="mb-0 fw-bold">📋 طلبات تأشيرات العمرة</h5>
+            <span class="badge bg-dark fs-6">عدد النتائج: {{ apps|length }}</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-bordered table-hover align-middle">
+                <thead class="table-dark">
+                    <tr>
+                        <th>رقم الطلب</th>
+                        <th>بيانات المعتمر</th>
+                        <th>بيانات المستضيف واليمن</th>
+                        <th>المرفقات</th>
+                        <th>متابعة الـ 90 يوم (تنبيه 85 يوم)</th>
+                        <th>إجراءات الدورة المستندية ورفع PDF</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in apps %}
+                    {% set a = item.data %}
+                    {% set stay = item.stay %}
+                    <tr>
+                        <td>
+                            <strong>{{ a.tracking_code }}</strong><br>
+                            <small class="text-muted">{{ a.created_at.strftime('%Y-%m-%d') }}</small>
+                        </td>
+                        <td>
+                            <strong>{{ a.pilgrim_name }}</strong><br>
+                            جواز: <span class="badge bg-secondary">{{ a.passport_number }}</span><br>
+                            <small>دخول متوقع: {{ a.expected_entry_date }}</small><br>
+                            <small>خروج متوقع: {{ a.expected_exit_date }}</small>
+                        </td>
+                        <td>
+                            <strong>أبشر:</strong> {{ a.host_phone }}<br>
+                            <strong>العنوان:</strong> {{ a.national_address }}<br>
+                            <strong>قريب باليمن:</strong> <span class="text-danger fw-bold">{{ a.yemen_relative_phone }}</span>
+                        </td>
+                        <td>
+                            <a href="{{ a.passport_img }}" target="_blank" class="btn btn-sm btn-outline-primary mb-1 d-block">صورة الجواز</a>
+                            <a href="{{ a.iqama_img }}" target="_blank" class="btn btn-sm btn-outline-primary mb-1 d-block">إقامة المستضيف</a>
+                            <a href="{{ a.photo_4x6 }}" target="_blank" class="btn btn-sm btn-outline-primary d-block">صورة 4×6</a>
+                        </td>
+                        <td>
+                            <span class="badge bg-{{ stay.level }} p-2 d-block mb-2">{{ stay.alert }}</span>
+                            {% if stay.level in ['warning', 'danger'] %}
+                            <a href="https://wa.me/967{{ a.yemen_relative_phone.lstrip('0') }}?text=تنبيه%20هام:%20المعتمر%20{{ a.pilgrim_name }}%20أكمل%20{{ stay.days_passed }}%20يوماً%20في%20السعودية%20ويقترب%20من%20انتهاء%20مدة%20الـ90%20يوماً." target="_blank" class="btn btn-success btn-sm w-100">
+                                📲 إرسال تنبيه واتساب سريع
+                            </a>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <form method="post" action="/admin/update/{{ a.id }}" enctype="multipart/form-data" class="row g-2">
+                                <div class="col-12">
+                                    <select name="status" class="form-select form-select-sm fw-bold">
+                                        <option value="قيد المراجعة الأولية" {% if a.status == 'قيد المراجعة الأولية' %}selected{% endif %}>1. قيد المراجعة الأولية</option>
+                                        <option value="تم الرفع في الموقع (بانتظار أبشر)" {% if a.status == 'تم الرفع في الموقع (بانتظار أبشر)' %}selected{% endif %}>2. تم الرفع في الموقع (إبلاغ المستضيف بأبشر)</option>
+                                        <option value="تمت موافقة أبشر (بانتظار السداد)" {% if a.status == 'تمت موافقة أبشر (بانتظار السداد)' %}selected{% endif %}>3. تمت موافقة أبشر (سداد الرسوم)</option>
+                                        <option value="تم سداد الرسوم (بانتظار الصدور)" {% if a.status == 'تم سداد الرسوم (بانتظار الصدور)' %}selected{% endif %}>4. تم سداد الرسوم (بانتظار الصدور)</option>
+                                        <option value="تم إصدار التأشيرة" {% if a.status == 'تم إصدار التأشيرة' %}selected{% endif %}>5. تم إصدار التأشيرة</option>
+                                    </select>
+                                </div>
+                                <div class="col-6">
+                                    <label class="small text-muted">الدخول الفعلي للمنفذ:</label>
+                                    <input type="date" name="actual_entry_date" value="{{ a.actual_entry_date or '' }}" class="form-control form-control-sm">
+                                </div>
+                                <div class="col-6">
+                                    <label class="small text-muted">الخروج الفعلي:</label>
+                                    <input type="date" name="actual_exit_date" value="{{ a.actual_exit_date or '' }}" class="form-control form-control-sm">
+                                </div>
+                                <div class="col-12">
+                                    <label class="small text-muted">رفع التأشيرة PDF:</label>
+                                    <input type="file" name="visa_pdf" accept=".pdf" class="form-control form-control-sm">
+                                    {% if a.visa_pdf_path %}
+                                    <a href="{{ a.visa_pdf_path }}" target="_blank" class="small text-success fw-bold">✔ التأشيرة مرفوعة (اضغط للمعاينة)</a>
+                                    {% endif %}
+                                </div>
+                                <div class="col-12">
+                                    <button type="submit" class="btn btn-dark btn-sm w-100">حفظ وتحديث (وإرسال إشعار)</button>
+                                </div>
+                            </form>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-4">لا توجد طلبات مطابقة لمعايير البحث أو الفلترة الحالية.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- سجل إشعارات واتساب -->
+    <div class="card shadow-sm p-3">
+        <h5 class="mb-3 fw-bold">💬 سجل إشعارات واتساب التلقائية</h5>
+        <div class="table-responsive">
+            <table class="table table-sm table-striped align-middle">
+                <thead class="table-secondary">
+                    <tr>
+                        <th>الوقت</th>
+                        <th>رقم الطلب</th>
+                        <th>رقم المستلم</th>
+                        <th>حالة الإرسال</th>
+                        <th>نص الرسالة</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in logs %}
+                    <tr>
+                        <td><small>{{ log.sent_at.strftime('%Y-%m-%d %H:%M') }}</small></td>
+                        <td><strong>{{ log.tracking_code }}</strong></td>
+                        <td>{{ log.recipient_phone }}</td>
+                        <td><span class="badge bg-info text-dark">{{ log.delivery_status }}</span></td>
+                        <td><small>{{ log.message_text }}</small></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- نافذة إضافة طلب جديد من قبل الأدمن -->
+<div class="modal fade" id="newAdminOrderModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-dark text-white">
+                <h5 class="modal-title">رفع تقديم تأشيرة عمرة (بواسطة الإدارة)</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" action="/admin/create" enctype="multipart/form-data">
+                <div class="modal-body row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">اسم المعتمر</label>
+                        <input type="text" name="pilgrim_name" class="form-control" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">رقم الجواز</label>
+                        <input type="text" name="passport_number" class="form-control" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">صورة الجواز</label>
+                        <input type="file" name="passport_img" class="form-control" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">إقامة المستضيف</label>
+                        <input type="file" name="iqama_img" class="form-control" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">صورة 4×6</label>
+                        <input type="file" name="photo_4x6" class="form-control" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">جوال المستضيف (أبشر)</label>
+                        <input type="text" name="host_phone" class="form-control" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">العنوان الوطني</label>
+                        <input type="text" name="national_address" class="form-control" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">جوال قريب باليمن</label>
+                        <input type="text" name="yemen_relative_phone" class="form-control" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">الدخول المتوقع</label>
+                        <input type="date" name="expected_entry_date" class="form-control" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">الخروج المتوقع</label>
+                        <input type="date" name="expected_exit_date" class="form-control" required>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label text-success fw-bold">إرفاق التأشيرة PDF مباشرة (اختياري)</label>
+                        <input type="file" name="visa_pdf" accept=".pdf" class="form-control">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-success">حفظ الطلب</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
